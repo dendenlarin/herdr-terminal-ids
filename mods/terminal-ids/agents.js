@@ -1,11 +1,11 @@
 // Derived from Herdr 0.1.13; modified for Terminal IDs. Apache-2.0.
+// Includes sidebar behavior from Herdr 0.1.21.
 // See LICENSE and NOTICE at the repository root.
 // Agents in grouped or priority views; parents take their most urgent sub-agent's place.
-// A viewed done agent stays in Done until left.
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout, notify } from "herdr";
+import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout, notify, checking } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -51,7 +51,8 @@ const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
 // A sub-agent without a pane isn't in agents(): its raw word, error counting as
 // blocked. It's never done: it reports to its parent, and the parent's done is the news.
 const kidStatus = (k, listed) => {
-  const s = listed.get(k.address) ?? k.status;
+  if (listed.has(k.address)) return listed.get(k.address);
+  const s = k.status;
   return s === "error" ? "blocked" : s === "done" ? "idle" : s;
 };
 const SORTS = [
@@ -82,8 +83,9 @@ export default class Agents extends View {
     this.folded = new Set();
     // Each agent's last state and when it changed (ms), kept across restarts.
     // A damaged store must not take the whole list down: start the ages afresh.
-    try { this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}") ?? {}; } catch { this.changed = {}; }
-    cx.timer.every(30000, (cx) => cx.notify());
+    try { this.changed = JSON.parse(localStorage.getItem("changed") ?? "{}"); } catch { this.changed = {}; }
+    if (!this.changed || typeof this.changed !== "object" || Array.isArray(this.changed)) this.changed = {};
+    if (!checking()) cx.timer.every(30000, (cx) => cx.notify());
   }
 
   // Stamps agents whose state changed. Done and idle count as one: looking at a
@@ -99,26 +101,12 @@ export default class Agents extends View {
     if (!dirty) return;
     // Gone and old: the list alone is empty right after a start.
     const listed = new Set(list.map((a) => a.address));
-    for (const [k, c] of Object.entries(this.changed)) if (!listed.has(k) && now - c.at > 30 * 86400000) delete this.changed[k];
+    for (const [k, c] of Object.entries(this.changed)) if (!listed.has(k) && (!Number.isFinite(c?.at) || now - c.at > 30 * 86400000)) delete this.changed[k];
     localStorage.setItem("changed", JSON.stringify(this.changed));
   }
 
   since(a) {
-    return this.changed[a.address]?.at ?? 0;
-  }
-
-  // Looking at a done agent makes it idle; it stays with Done until you leave
-  // it rather than drop away under you. Any other change moves it at once.
-  hold(list) {
-    const cur = list.find((a) => a.focused);
-    const same = cur && cur.address === this.held?.address;
-    // Arriving, or any change but done turning idle, sets what it was.
-    if (!same || cur.status !== "idle") this.held = cur ? { address: cur.address, rank: RANK[cur.status] ?? 0 } : null;
-  }
-
-  rank(a) {
-    const sawDone = a.address === this.held?.address && this.held.rank === RANK.done && a.status === "idle";
-    return sawDone ? RANK.done : RANK[a.status] ?? 0;
+    return a.since ?? this.changed[a.address]?.at ?? 0;
   }
 
   sortMenu(t) {
@@ -147,24 +135,20 @@ export default class Agents extends View {
         .when(s.id === on, (el) => el.child(svg("mods/workspace-chrome/check.svg").size(14).flex_none().text_color(t.foreground)))));
   }
 
-  peek(addr) {
-    run("terminal.peek", { terminal: addr });
-  }
-
   // Live sub-agents of `addr`, depth first, each with the tree lines in front of it.
-  tree(all, addr, lead = []) {
-    const kids = all.filter((k) => k.parent === addr && k.state === "live");
+  tree(children, addr, lead = []) {
+    const kids = children.get(addr) ?? [];
     return kids.flatMap((k, i) => {
       const last = i === kids.length - 1;
       return [
         { t: k, lines: [...lead, last ? "└" : "├"] },
-        ...this.tree(all, k.address, [...lead, last ? "" : "│"]),
+        ...this.tree(children, k.address, [...lead, last ? "" : "│"]),
       ];
     });
   }
 
-  address(t, address) {
-    return div().id(`address-${address}`).self_start().max_w_full().truncate()
+  address(t, address, id = address) {
+    return div().id(`address-${id}`).self_start().max_w_full().truncate()
       .text_size(11).text_color(t.accent).cursor_pointer()
       .hover(s => s.text_color(t.foreground))
       .on_click((_e, cx) => {
@@ -175,13 +159,14 @@ export default class Agents extends View {
       .child(address);
   }
 
-  subRow(t, s, shown, compact) {
+  subRow(t, s, root, shown, compact, listed) {
     const k = s.t;
-    const st = kidStatus(k, this.listed);
+    const st = kidStatus(k, listed);
     const pic = icon(k.program, 14, t.foreground);
     const on = k.address === shown;
+    const id = `${root}:${k.address}`;
     return h_flex()
-      .id(`sub-${k.address}`)
+      .id(`sub-${id}`)
       .pl(39)
       .pr(8)
       .rounded(8)
@@ -192,14 +177,14 @@ export default class Agents extends View {
       .text_size(12.5)
       .when(on, (el) => el.bg(t.raised))
       .hover((s) => s.bg(t.hover))
-      .on_click(() => this.peek(k.address))
+      .on_click(() => run(listed.has(k.address) ? "pane.focus" : "terminal.peek", { terminal: k.address }))
       .children(s.lines.map(l => div().self_start().mt(-4).w(9).h(17).mr(4).flex_none()
         .when(Boolean(l), el => el.border_l(1.5).border_color(t.input))
         .when(l === "└" || l === "├", el => el.border_b(1.5).rounded_bl(6))))
       .when(Boolean(pic), el => el.child(div().mr(8).child(pic)))
       .child(v_flex().flex_1().min_w(0).gap(2)
         .child(div().truncate().text_color(on ? t.foreground : t.muted).child(k.name || k.template || k.program?.name || k.address))
-        .child(this.address(t, k.address)))
+        .child(this.address(t, k.address, id)))
       .child(this.status(t, { status: st }, compact));
   }
 
@@ -220,14 +205,31 @@ export default class Agents extends View {
     const collapsed = narrow();
     const sort = sortOf();
     let list = agents();
-    this.listed = new Map(list.map((a) => [a.address, a.status]));
-    const all = terminals();
+    const listed = new Map(list.map((a) => [a.address, a.status]));
+    const children = new Map();
+    for (const k of terminals()) {
+      if (k.state !== "live" || !k.parent) continue;
+      if (!children.has(k.parent)) children.set(k.parent, []);
+      children.get(k.parent).push(k);
+    }
+    const trees = new Map(list.map((a) => [a.address, this.tree(children, a.address)]));
     const shown = focused()?.agent;
     const now = Date.now();
     this.track(list, now);
-    this.hold(list);
+    // Keep a separate row for pins and for every pane in the rail, where trees are hidden.
+    if (!collapsed) {
+      const nested = new Set([...trees.values()].flatMap((subs) => subs.map((s) => s.t.address)));
+      list = list.filter((a) => a.pinned || !nested.has(a.address));
+    }
     const byPriority = sort.id === "priority";
-    const urgency = new Map(list.map((a) => [a.address, Math.max(this.rank(a), ...this.tree(all, a.address).map((s) => RANK[kidStatus(s.t, this.listed)] ?? 0))]));
+    // A sub-agent's done mark belongs to its own row.
+    const kidRank = (k) => {
+      const s = kidStatus(k, listed);
+      return RANK[s === "done" ? "idle" : s] ?? 0;
+    };
+    const urgency = new Map(list.map((a) => [
+      a.address, Math.max(RANK[a.status] ?? 0, ...trees.get(a.address).map((s) => kidRank(s.t))),
+    ]));
     const rankOf = (a) => urgency.get(a.address);
     if (byPriority) list = [...list].sort((x, y) => rankOf(y) - rankOf(x) || this.since(y) - this.since(x) || y.seq - x.seq);
     const pinned = list.filter((a) => a.pinned);
@@ -236,15 +238,15 @@ export default class Agents extends View {
     setAgentOrder(list.map((a) => a.address));
 
     const withKids = (a, i) => {
-      const subs = collapsed ? [] : this.tree(all, a.address);
+      const subs = collapsed ? [] : trees.get(a.address);
       const r = row(a, i, subs);
       if (this.folded.has(a.address)) return [r];
-      return [r, ...subs.map((s) => this.subRow(t, s, shown, byPriority))];
+      return [r, ...subs.map((s) => this.subRow(t, s, a.address, shown, byPriority, listed))];
     };
 
     // The fold chevron; folded, the count too, colored by the most urgent one.
     const fold = (a, subs) => {
-      const sts = subs.map((s) => kidStatus(s.t, this.listed));
+      const sts = subs.map((s) => kidStatus(s.t, listed));
       const top = sts.reduce((m, s) => ((RANK[s] ?? 0) > (RANK[m] ?? 0) ? s : m), null);
       const open = !this.folded.has(a.address);
       return div()

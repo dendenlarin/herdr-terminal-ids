@@ -22,15 +22,16 @@ Herdr's agents sidebar and pane header with each terminal's address (`t51`, or `
 ## How it behaves
 
 - **Address click** (both views): copies the full address (remote prefix included, even when truncated on screen) with `cx.write_to_clipboard`, shows `notify({ title: "Address copied", body: address, timeout: 1600 })`, and stops propagation, so the row isn't selected or focused.
-- **Agent row click**: `pane.focus` on its pane. Clicking the program icon folds or unfolds its sub-agents. Sub-agent row click: `terminal.peek`. Pin button: `terminal.pin` toggled.
-- **Priority sort**: by the most urgent of the agent and its live sub-agents (blocked > done > working > idle), then most recent status change, then newest; pinned agents first; the order goes to `setAgentOrder`. A done agent you look at turns idle but stays in Done until you leave it.
-- **Status age**: when each agent's status last changed (done and idle count as one), kept in the mod's `localStorage` key `changed`; entries for agents gone over 30 days are dropped; a damaged value starts afresh. The list redraws every 30s for the ages.
+- **Agent row click** runs `pane.focus` on its pane. Clicking the program icon folds or unfolds its sub-agents. Clicking a sub-agent focuses its pane by terminal address when it has one and opens `terminal.peek` otherwise. The pin button toggles `terminal.pin`.
+- **Wide sidebar** shows an unpinned sub-agent with a pane only in the tree. A pinned sub-agent keeps its own row in Pinned. The narrow rail includes every agent with a pane.
+- **Priority sort** ranks blocked > done > working > idle. Live sub-agents can raise their parent's priority to Working or Needs you. A sub-agent's done mark stays on its own row. Ties use the most recent status change, then the agent sequence. Pinned agents come first, and `setAgentOrder` receives the top-level address order.
+- **Status age** reads `agents().since` and falls back to the mod's `localStorage` key `changed` when the core supplies no timestamp. The fallback treats done and idle as one state and prunes old entries for agents that are gone. The list redraws every 30s for the ages.
 - **Sort and rail**: the sort is shared `agents.sort`. `»` on the rail sets `sidebar.collapsed` to false and `layout.resize`s `sidebar` back to shared `sidebar.width` (268px by default); collapsing the other way saves the width there and resizes to 76px on macOS, 44px elsewhere.
 - **Pane header click**: `pane.focus`. Buttons: `pane.split {direction: "right" | "down"}`, `pane.zoom`, `pane.close`. No address when the pane has no terminal.
 
 ## Built from
 
-- **Mod** `mods/terminal-ids/`: `mod.json` `{ "place": "none", "title": "Terminal IDs" }`; `main.js` (one `View` that builds `agents.js` when `props().role === "agents"`, else `pane.js`, and delegates `init` / `render`); `agents.js` and `pane.js`, derived from Herdr 0.1.13's shipped `agents` and `pane` mods (Apache-2.0, see NOTICE); `split-right.svg`, `split-down.svg`, `zoom.svg`, `unzoom.svg`, `close.svg` (Lucide).
+- **Mod** `mods/terminal-ids/`: `mod.json` `{ "place": "none", "title": "Terminal IDs" }`; `main.js` (one `View` that builds `agents.js` when `props().role === "agents"`, else `pane.js`, and delegates `init` / `render`); `agents.js` and `pane.js` (upstream versions in NOTICE); `split-right.svg`, `split-down.svg`, `zoom.svg`, `unzoom.svg`, `close.svg` (Lucide).
 - **Layout**: the agents block's content `{ "mod": "terminal-ids", "props": { "role": "agents" } }`; the active tab block's `content.pane.header` `{ "content": { "mod": "terminal-ids", "props": { "role": "pane" } }, "reveal": "always", "height": 30, "position": "top" }`, optionally `content.pane.lone: true`. The sort popup is `openOverlay({ mod: "terminal-ids", kind: "popup", width: 200, height: 140, props: { role: "agents", sortMenu: true } })`.
 - **herdr**: `agents`, `terminals`, `panes`, `focused`, `spaces`, `layout`, `window`, `theme`, `home`, `props`, `shared` / `setShared` (`agents.sort`, `sidebar.width`, `sidebar.collapsed`), `setAgentOrder`, `openOverlay` / `closeOverlay`, `notify`, `run` (`pane.focus`, `pane.split`, `pane.zoom`, `pane.close`, `terminal.peek`, `terminal.pin`, `layout.resize`). Art from `mods/workspace-chrome/`: `spinner.svg`, `clock.svg`, `layers.svg`, `check.svg`, `chevron-down.svg`, `chevron-right.svg`, `pin.svg`, `pin-off.svg`.
 - No network, programs or files outside the mod.
@@ -41,7 +42,7 @@ Herdr's agents sidebar and pane header with each terminal's address (`t51`, or `
 - Herdr's shipped layouts are read-only: `layout.clone` one first (`herdr-app do layout.clone '{"name":"main","as":"main-terminal-ids"}'`) and edit the copy, keeping unrelated fields and panels.
 - Older installs used `agents-address` and `pane-address`: point those references to `terminal-ids` with `role: "agents"` / `role: "pane"`, and remove the old folders only when no layout uses them.
 - `localStorage` is per mod: status ages start fresh after moving from Herdr's `agents` mod or the old ones.
-- The views follow Herdr 0.1.13's `agents` and `pane` mods; compare with the shipped ones when Herdr changes them.
+- Compatible with Herdr 0.1.21. Compare with the shipped `agents` and `pane` mods when updating Herdr.
 
 ## Done when
 
