@@ -26,7 +26,7 @@ Click an ID to copy it and see **Address copied**. An ID such as `t51` identifie
 
 ## Install
 
-Built against Herdr 0.1.13.
+Compatible with Herdr 0.1.21.
 
 Ask the agent running in Herdr:
 
@@ -49,7 +49,7 @@ Edit a personal layout. If yours is shipped, clone it first (this switches to th
 herdr-app do layout.clone '{"name":"main","as":"main-terminal-ids"}'
 ```
 
-For the sidebar, set the agents block's content to:
+Save the original sidebar and pane header settings for uninstall. In Herdr 0.1.21, find the block with `id: "agents"` (its mod is `sheet-side` in the default layout). Set only that block’s content to the following value.
 
 ```json
 { "mod": "terminal-ids", "props": { "role": "agents" } }
@@ -79,7 +79,7 @@ herdr-app status
 
 - **Reads** Herdr's live agents, terminals, panes and workspace names.
 - **Writes to the clipboard** when you click an address; shows an **Address copied** notification.
-- **Stores** status-age tracking in Herdr's per-mod local storage. Sorting and sidebar settings use Herdr's shared state.
+- **Stores** status ages in Herdr's per-mod local storage as a fallback for missing core timestamps. Sorting and sidebar settings use Herdr's shared state.
 - **Changes your personal layout** during installation to add the two views.
 - No network requests, external programs or agent hooks.
 
@@ -89,18 +89,18 @@ Install `terminal-ids` first. Replace `agents-address` references with `terminal
 
 ## Uninstall
 
-Restore the sidebar block to `agents` and the pane header to its previous configuration (usually `pane`), including its previous `lone` setting. Remove `mods/terminal-ids/` once no layouts reference it.
+Restore the original sidebar content, pane header and `lone` setting. In the default Herdr 0.1.21 layout the sidebar uses `{ "mod": "sheet-side", "props": { "part": "agents" } }` and the header uses `sheet-pane`. Remove `mods/terminal-ids/` once no layouts reference it.
 
 ## Good to know
 
 - IDs identify terminals, not agent conversation sessions. This mod does not resume conversations.
 - Sorting, pins, focus, sub-agent folding and the narrow sidebar rail follow Herdr's agents list.
+- A sub-agent with a pane appears in its parent's tree in the wide sidebar. Pins keep their own row, and the narrow rail lists every agent with a pane.
 - Clicking an ID copies it without selecting a different agent.
-- The views derive from Herdr 0.1.13's shipped mods and need manual review when those upstream mods change.
 
 ## Development
 
-`main.js` selects the view from `props.role`; `agents.js` and `pane.js` implement the two views. The sort popup uses the agents role too. Run `herdr-app check mods/terminal-ids`, then inspect both placements in a personal layout, including the sort menu and ID copying. The check renders only the initial state; it does not simulate clicks. Check live errors with `herdr-app status` and inspect a `herdr-app shot` screenshot.
+`main.js` selects the view from `props.role`; `agents.js` and `pane.js` implement the two views. The sort popup uses the agents role too. Run `node --test` for the sidebar and clipboard regressions and `herdr-app check mods/terminal-ids` for the initial render. To verify the live UI, inspect both placements in a personal layout and try the sort menu and ID copying.
 
 ## License and credits
 
