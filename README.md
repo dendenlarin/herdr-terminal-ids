@@ -4,72 +4,82 @@
 
 # Terminal IDs for Herdr
 
-**The right terminal, one click away.**
+**Find a live terminal by address. Click its ID to copy it.**
 
 [![Herdr mod](https://img.shields.io/badge/Herdr-mod-5b7cfa)](https://herdr.dev/mods)
 [![Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-lightgrey)](LICENSE)
 
-<img src="preview.png" alt="Workspace and terminal ID above the tab title in the agent sidebar" width="343">
+<img src="preview.gif" alt="Copying a remote terminal address and finding its pane in Herdr" width="840">
+
+[Static preview](preview.png)
 
 </div>
 
-A mod for [Herdr](https://herdr.dev), the desktop app for running coding agents side by side. See which terminal belongs to each agent and copy its address to point another agent at it.
+When an agent says “check `vps/t7`”, open the [Herdr](https://herdr.dev) command palette, choose **Find terminal**, paste the address and press **Enter**. You can also search by terminal name, pane name, title, program, space or tab.
 
-No hooks, no setup scripts — one mod for your pane headers and agent list.
+## Find a terminal
 
-## How it works
+| Action | Result |
+| --- | --- |
+| Type `t7` | Local `t7` comes first, then remote matches such as `vps/t7`, ahead of partial matches like `t70`. |
+| Type `vps/t7` | The full address on that machine comes first. |
+| Press ↑ or ↓ | Move through the results. |
+| Press Enter or click a row | Focus its pane, or **Peek** at a live background terminal without adding a pane. |
+| Click an ID | Copy the entire address and see **Address copied**. Focus stays put and the finder stays open. |
+| Press Esc | Close the finder. |
 
-- **Agent list:** workspace and clickable terminal ID on the first line; tab title, age and status below. Sub-agents show their IDs too.
-- **Pane header:** clickable terminal ID beside the program and folder, with the usual split, zoom and close controls.
+The finder checks the full address again before jumping. If the selected terminal exits, it won't redirect you to another machine with the same ID. Search works without changing `keys.json` or adding anything to a layout.
 
-Click an ID to copy it and see **Address copied**. An ID such as `t51` identifies a terminal, not a tab or pane. Remote addresses retain their machine prefix (`vps/t51`), including when copied. Long addresses may be truncated on screen but are copied in full.
+## Keep IDs in view
+
+- **Pane headers** show the pane name, folder and clickable ID together on the left. The Git branch follows when space permits. The ID stays put as split, zoom and close controls appear. Hover over a shortened address to see it in full.
+- **The agent list** shows the space and ID on the first line. A single agent keeps a named tab's title below. Agents sharing a tab get their own pane names or task titles.
+- **Helpers** start shown or folded according to the layout's Helpers option. Click the chevron or program icon to save a choice for that agent. A blocked helper temporarily reveals the tree. A collapsed group gets a `!` until the request clears.
+- **Pins and navigation** follow the sidebar order. In the wide list a helper with a pane appears in the tree. Pinned helpers also get their own row. The narrow rail lists every agent with a pane.
 
 ## Install
 
-Compatible with Herdr 0.1.21.
-
-Ask the agent running in Herdr:
+Tested with Herdr 0.1.21. Ask your agent in Herdr to install the mod.
 
 ```text
 Read ~/.config/herdr-app/AGENTS.md, then install
 https://github.com/dendenlarin/herdr-terminal-ids using its RECIPE.md.
-Preserve my existing layout and panels.
+Preserve my existing layout, panels and key bindings.
 ```
 
-It adds the sidebar and pane header views to your personal layout, preserving your other panels.
-
 <details>
-<summary>By hand</summary>
+<summary>Install by hand</summary>
 
-Copy `mods/terminal-ids/` into your app home's `mods/` directory (default `~/.config/herdr-app`, or `$HERDR_APP_HOME`). Back up any existing copy; write `mod.json` before `main.js` to prevent automatic docking.
+Copy `mods/terminal-ids/` into the app home's `mods/` directory (default `~/.config/herdr-app`, or `$HERDR_APP_HOME`). Back up an existing copy first. Write `mod.json` before `main.js` to prevent automatic docking. **Find terminal** is available from the command palette as soon as the mod is installed.
 
-Edit a personal layout. If yours is shipped, clone it first (this switches to the copy):
+Both layout views are optional. Save the original settings before editing a personal layout. For a shipped layout, clone it first. This example switches from `main` to a new personal copy.
 
 ```sh
 herdr-app do layout.clone '{"name":"main","as":"main-terminal-ids"}'
 ```
 
-Save the original sidebar and pane header settings for uninstall. In Herdr 0.1.21, find the block with `id: "agents"` (its mod is `sheet-side` in the default layout). Set only that block’s content to the following value.
+For the sidebar, replace only the `content` of the `agents` block.
 
 ```json
 { "mod": "terminal-ids", "props": { "role": "agents" } }
 ```
 
-For the pane header, find the block with `content.tab: "active"` and set `content.pane.header` to:
+For headers, find the block with `content.tab` set to `"active"`. Replace only `content.pane.header.content` and preserve the other header settings. If you're adding a header, use this example for `content.pane.header`.
 
 ```json
 {
   "content": { "mod": "terminal-ids", "props": { "role": "pane" } },
   "reveal": "always",
   "height": 30,
-  "position": "top"
+  "position": "top",
+  "program_background": true
 }
 ```
 
-Set `content.pane.lone` to `true` to show the header with only one pane. Preserve unrelated fields and panels. Either placement can be used independently; both use the same installed mod.
+Set `content.pane.lone` to `true` if you want the header on a single pane. With `program_background` enabled, header text adjusts to the program's background color.
 
 ```sh
-herdr-app check ~/.config/herdr-app/mods/terminal-ids
+herdr-app check "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/terminal-ids"
 herdr-app status
 ```
 
@@ -77,31 +87,22 @@ herdr-app status
 
 ## What it touches
 
-- **Reads** Herdr's live agents, terminals, panes and workspace names.
-- **Writes to the clipboard** when you click an address; shows an **Address copied** notification.
-- **Stores** status ages in Herdr's per-mod local storage as a fallback for missing core timestamps. Sorting and sidebar settings use Herdr's shared state.
-- **Changes your personal layout** during installation to add the two views.
-- No network requests, external programs or agent hooks.
+The mod reads live terminal, pane, agent and space metadata. It writes to the clipboard only when you click an ID. The sidebar saves helper folds and fallback status ages in per-mod local storage. Sorting and sidebar width use Herdr's shared state. Search text stays in the open dialog. No network requests, external programs or agent hooks are needed.
 
-## Upgrade from Pane Info
+IDs identify terminals. The mod cannot resume an agent conversation or open an exited terminal.
 
-Install `terminal-ids` first. Replace `agents-address` references with `terminal-ids` and add `props.role: "agents"`. Replace `pane-address` references with `terminal-ids` and add `props.role: "pane"`. Preserve other props and layout fields. After checking the new layout, remove old mod folders only if no layouts reference them. Sidebar state-age tracking starts fresh after migration.
+## Upgrade and uninstall
 
-## Uninstall
+For an existing Terminal IDs installation, update the mod folder including `mod.json`. Existing `agents` and `pane` placements still work.
 
-Restore the original sidebar content, pane header and `lone` setting. In the default Herdr 0.1.21 layout the sidebar uses `{ "mod": "sheet-side", "props": { "part": "agents" } }` and the header uses `sheet-pane`. Remove `mods/terminal-ids/` once no layouts reference it.
+To migrate from Pane Info, replace `agents-address` with `terminal-ids` and set `props.role` to `"agents"`. Replace `pane-address` the same way with role `"pane"`. Keep unrelated props. Status ages start fresh after migration.
 
-## Good to know
-
-- IDs identify terminals, not agent conversation sessions. This mod does not resume conversations.
-- Sorting, pins, focus, sub-agent folding and the narrow sidebar rail follow Herdr's agents list.
-- A sub-agent with a pane appears in its parent's tree in the wide sidebar. Pins keep their own row, and the narrow rail lists every agent with a pane.
-- Clicking an ID copies it without selecting a different agent.
+To uninstall, restore the original sidebar content, pane header and `lone` setting. Herdr 0.1.21's default layout uses `sheet-side` with `props.part` set to `"agents"` and the `sheet-pane` header. Remove old mod folders only after checking that no layout references them.
 
 ## Development
 
-`main.js` selects the view from `props.role`; `agents.js` and `pane.js` implement the two views. The sort popup uses the agents role too. Run `node --test` for the sidebar and clipboard regressions and `herdr-app check mods/terminal-ids` for the initial render. To verify the live UI, inspect both placements in a personal layout and try the sort menu and ID copying.
+Run `node --test` for the search, keyboard, clipboard, header and sidebar regressions. Use `herdr-app check` on a copy of the mod for a headless load check. [RECIPE.md](RECIPE.md) covers the view roles and interactive checks.
 
 ## License and credits
 
-Licensed under [Apache-2.0](LICENSE), including the modifications to Herdr's `agents` and `pane` mods; see [NOTICE](NOTICE). Icon terms are included in [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES).
+Licensed under [Apache-2.0](LICENSE). See [NOTICE](NOTICE) for the Herdr code adapted by this mod and [THIRD-PARTY-NOTICES](THIRD-PARTY-NOTICES) for icon terms.

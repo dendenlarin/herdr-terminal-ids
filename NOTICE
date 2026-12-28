@@ -2,15 +2,17 @@ Terminal IDs for Herdr
 Copyright 2026 dendenlarin
 
 Derived from the agents and pane interface mods distributed with Herdr 0.1.13.
-The agents sidebar also incorporates behavior from the agents mod shipped with
-Herdr 0.1.21.
-Upstream: https://github.com/herdrdev/herdr-app
+The sidebar and pane header also adapt behavior from the agents, sheet-side
+and sheet-pane mods shipped with Herdr 0.1.21.
+Upstream project https://github.com/herdrdev/herdr-app
 Upstream code is licensed under Apache License 2.0.
 
-Modified files: agents.js (two-line rows, copyable terminal addresses and
-sub-agent handling),
-pane.js (copyable terminal addresses and local asset paths).
-The unified entry point and documentation are additions by this project.
+Changes in agents.js include two-line rows, per-pane labels, copyable
+addresses and helper visibility. Changes in pane.js include copyable
+addresses, responsive sizing, background contrast and local asset paths.
+The program icon helper in terminal.js is shared by both views.
+The unified entry point, terminal finder, shared address actions and
+documentation are additions by this project.
 
 Original code and modifications by dendenlarin are also licensed under Apache-2.0.
 See LICENSE and THIRD-PARTY-NOTICES for the applicable terms.
