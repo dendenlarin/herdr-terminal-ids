@@ -1,1 +1,13 @@
-{ "place": "none", "title": "Terminal IDs" }
+{
+  "place": "none",
+  "title": "Terminal IDs",
+  "overlay": { "kind": "dialog", "width": 560, "props": { "role": "find" } },
+  "palette": [
+    {
+      "title": "Find terminal",
+      "command": "mod.open",
+      "args": { "name": "terminal-ids" },
+      "words": "address id pane space tab helper peek"
+    }
+  ]
+}

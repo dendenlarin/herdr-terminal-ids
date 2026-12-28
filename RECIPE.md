@@ -1,52 +1,81 @@
 # Terminal IDs
 
-Herdr's agents sidebar and pane header with each terminal's address (`t51`, or `vps/t51` on another machine) shown and copyable: click it to copy and point another agent at that terminal. One mod, two layout slots chosen by `props.role`.
+Use one Herdr mod to look up live terminals and copy their full addresses. The command palette opens **Find terminal**. Optional layout views add IDs to the agents sidebar and pane headers.
 
 ![Terminal IDs](preview.png)
 
-## What you see
+## Install or update
 
-- **Agents sidebar** (`role: "agents"`), `chrome` background, 1px `border` on top, 13px text:
-  - **Header**, 41px, 16px side padding: `Agents` in 11.5px medium `dim`; on the right the sort icon (14px, `dim`, `foreground` on hover): `clock.svg` for Priority, `layers.svg` for Grouped by space.
-  - **Group headers**, 30px with 8px top padding, 11px medium: Priority sections `Needs you` (`blocked`), `Done` (`done`), `Working` (`working`), `Idle` (`dim`) with a member count; or space names when grouped; `Pinned` first when any agent is pinned. Folded: the count, the most urgent status mark (grouped only) and `chevron-right.svg`.
-  - **Agent rows**, 44px, 8px side padding, radius 8, gap 9; `selected` background for the focused agent, `hover` on hover. Left: the program icon, 16px. Two lines:
-    - top: the space name (`foreground`, `muted` when idle and not focused, truncated) and the terminal address in 11px `accent`, at most 110px, truncated; `foreground` on hover;
-    - bottom, 11px `dim`: the tab's title (a named tab or the agent's own title, never a bare tab number unless two rows would read the same), else the program name; a fold chevron with the sub-agent count when it has sub-agents; on hover a pin / unpin button (13px `pin.svg` / `pin-off.svg`), otherwise the time since its status last changed (`<1m`, `5m`, `2h`, `3d`); the status mark.
-  - **Sub-agent rows**, 40px, 39px left padding: tree lines (9px wide, 1.5px `input` borders, `├` / `└` with a rounded corner), the program icon 14px, the name (`foreground` if shown, else `muted`) over its address in the same style.
-  - **Status marks**: working — 12px `spinner.svg` in `working`, spinning every 900ms; blocked — an 18px `Needs you` pill, 10.5px semibold `blocked` on `blocked` at 15% (a 14px `!` box inside Priority sections, where the header already says it); done — a 7px `done` dot; idle — a 7px ring, 1.5px `idle` (or `dim`).
-  - **Rail**, when the sidebar is under 160px wide: 26px rows with the position number (`muted`, right-aligned) and the compact status mark; a `»` button at the bottom.
-  - **Empty**: `No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.` in 12px `dim`.
-  - **Sort popup**, 200×140, `popover` background: `Sort agents` (11px `dim`), then `Priority` and `Grouped by space` rows (31px, radius 7, 14px icon in `muted`, `check.svg` on the chosen one).
-- **Pane header** (`role: "pane"`), the layout's header height (30px in the snippet), `background` with a 1px `border` at the bottom, 10px side padding, gap 8, 12px text: the program icon 14px `dim`; the agent's name or the terminal title, medium `foreground`, at most 260px; the folder (`~` for home) in `dim`, truncated; the address in 11px `muted` (6px/2px padding, radius 4, `hover` background); then on the right the status (working spinner, `Needs you` pill or `done` dot as above) and, while hovered, 14px `dim` buttons: split right, split down, zoom / unzoom, close.
+1. Read the installed Herdr app guide in `$HERDR_APP_HOME/AGENTS.md` or `~/.config/herdr-app/AGENTS.md` and check the active layout. This recipe targets Herdr 0.1.21.
+2. Back up any existing `mods/terminal-ids/` and the personal layout you will edit. Copy this repository's `mods/terminal-ids/` into the app home's `mods/` directory. Write `mod.json` first so Herdr sees `"place": "none"` before `main.js`. Include all JavaScript files and SVGs.
+3. For search alone, stop changing files here and proceed to verification. The palette reads the manifest. No `keys.json` edit, background process, hook or layout slot is needed.
+4. For the sidebar and headers, use a personal layout. Clone a shipped layout before editing its structure. For example, `herdr-app do layout.clone '{"name":"main","as":"main-terminal-ids"}'` creates and switches to a copy of `main`. Keep unrelated content, panels, options, sizing and styles.
+5. Apply the placements below. Existing `terminal-ids` placements need no edits on upgrade.
 
-## How it behaves
+### Agents sidebar
 
-- **Address click** (both views): copies the full address (remote prefix included, even when truncated on screen) with `cx.write_to_clipboard`, shows `notify({ title: "Address copied", body: address, timeout: 1600 })`, and stops propagation, so the row isn't selected or focused.
-- **Agent row click** runs `pane.focus` on its pane. Clicking the program icon folds or unfolds its sub-agents. Clicking a sub-agent focuses its pane by terminal address when it has one and opens `terminal.peek` otherwise. The pin button toggles `terminal.pin`.
-- **Wide sidebar** shows an unpinned sub-agent with a pane only in the tree. A pinned sub-agent keeps its own row in Pinned. The narrow rail includes every agent with a pane.
-- **Priority sort** ranks blocked > done > working > idle. Live sub-agents can raise their parent's priority to Working or Needs you. A sub-agent's done mark stays on its own row. Ties use the most recent status change, then the agent sequence. Pinned agents come first, and `setAgentOrder` receives the top-level address order.
-- **Status age** reads `agents().since` and falls back to the mod's `localStorage` key `changed` when the core supplies no timestamp. The fallback treats done and idle as one state and prunes old entries for agents that are gone. The list redraws every 30s for the ages.
-- **Sort and rail**: the sort is shared `agents.sort`. `»` on the rail sets `sidebar.collapsed` to false and `layout.resize`s `sidebar` back to shared `sidebar.width` (268px by default); collapsing the other way saves the width there and resizes to 76px on macOS, 44px elsewhere.
-- **Pane header click**: `pane.focus`. Buttons: `pane.split {direction: "right" | "down"}`, `pane.zoom`, `pane.close`. No address when the pane has no terminal.
+In the block whose `id` is `agents`, change only its `content`. In the standard layout this replaces the agents part of `sheet-side` and leaves the spaces list alone.
 
-## Built from
+```json
+{ "mod": "terminal-ids", "props": { "role": "agents" } }
+```
 
-- **Mod** `mods/terminal-ids/`: `mod.json` `{ "place": "none", "title": "Terminal IDs" }`; `main.js` (one `View` that builds `agents.js` when `props().role === "agents"`, else `pane.js`, and delegates `init` / `render`); `agents.js` and `pane.js` (upstream versions in NOTICE); `split-right.svg`, `split-down.svg`, `zoom.svg`, `unzoom.svg`, `close.svg` (Lucide).
-- **Layout**: the agents block's content `{ "mod": "terminal-ids", "props": { "role": "agents" } }`; the active tab block's `content.pane.header` `{ "content": { "mod": "terminal-ids", "props": { "role": "pane" } }, "reveal": "always", "height": 30, "position": "top" }`, optionally `content.pane.lone: true`. The sort popup is `openOverlay({ mod: "terminal-ids", kind: "popup", width: 200, height: 140, props: { role: "agents", sortMenu: true } })`.
-- **herdr**: `agents`, `terminals`, `panes`, `focused`, `spaces`, `layout`, `window`, `theme`, `home`, `props`, `shared` / `setShared` (`agents.sort`, `sidebar.width`, `sidebar.collapsed`), `setAgentOrder`, `openOverlay` / `closeOverlay`, `notify`, `run` (`pane.focus`, `pane.split`, `pane.zoom`, `pane.close`, `terminal.peek`, `terminal.pin`, `layout.resize`). Art from `mods/workspace-chrome/`: `spinner.svg`, `clock.svg`, `layers.svg`, `check.svg`, `chevron-down.svg`, `chevron-right.svg`, `pin.svg`, `pin-off.svg`.
-- No network, programs or files outside the mod.
+### Pane headers
 
-## Watch out
+In the block whose `content.tab` is `"active"`, set `content.pane.header.content` to the mod with role `"pane"`. Keep the rest of the header's settings. When adding a header, this is a complete `content.pane.header` example.
 
-- Write `mod.json` (`"place": "none"`) before `main.js`: a new mod folder without it is docked into the shown layout on first sight.
-- Herdr's shipped layouts are read-only: `layout.clone` one first (`herdr-app do layout.clone '{"name":"main","as":"main-terminal-ids"}'`) and edit the copy, keeping unrelated fields and panels.
-- Older installs used `agents-address` and `pane-address`: point those references to `terminal-ids` with `role: "agents"` / `role: "pane"`, and remove the old folders only when no layout uses them.
-- `localStorage` is per mod: status ages start fresh after moving from Herdr's `agents` mod or the old ones.
-- Compatible with Herdr 0.1.21. Compare with the shipped `agents` and `pane` mods when updating Herdr.
+```json
+{
+  "content": { "mod": "terminal-ids", "props": { "role": "pane" } },
+  "height": 30,
+  "position": "top",
+  "reveal": "always",
+  "program_background": true
+}
+```
 
-## Done when
+Set `content.pane.lone` to `true` to show the header on a lone pane. Keep an existing preference when upgrading.
 
-- `herdr-app check ~/.config/herdr-app/mods/terminal-ids` passes and `herdr-app status` lists no errors.
-- The sidebar shows each agent's space and address on the first line; the pane header shows the address beside the folder.
-- Clicking an address copies it in full and shows `Address copied` without focusing another agent.
-- Sorting, pins, sub-agent folding and the rail work as in Herdr's own agents list.
+## How the views work
+
+### Find terminal
+
+- The manifest contributes **Find terminal** with `mod.open` and `{"name":"terminal-ids"}`. The 560px dialog uses `role: "find"`. The entry point also accepts an overlay ID alone. The agents sort popup uses `role: "agents"` and `sortMenu: true`, so it never opens the finder.
+- A focused search field filters live `terminals()` by full address, local ID, terminal or pane name, title, program, space and tab. Pane and tab lookups use full machine-qualified identifiers. A query like `t7` puts local `t7` first, then remote IDs ending in `/t7`. Exact labels precede prefixes and substrings.
+- The scrolling list shows up to seven 44px rows with a title, context, a copyable ID and a **Peek** hint for background terminals. ↑ and ↓ wrap and reveal the selection. Esc dismisses the dialog.
+- Enter or a row click rechecks the exact address against live terminals and resolves the current pane. The dialog closes before `pane.focus {pane}` or `terminal.peek {terminal}`. A stale address never selects another result by index.
+- Clicking an address anywhere stops propagation, copies the full string with `cx.write_to_clipboard` and shows **Address copied** for 1.6 seconds. It keeps the current pane and dialog. Clipping is from the left so the ID suffix remains visible. Hover shows the full address.
+
+### Pane header
+
+- The program icon, pane name or program title, folder and ID sit on the left. A Git branch follows at widths of 500 logical pixels or more. The path uses `~` for the home directory. A mod pane has no terminal ID.
+- The header reserves space for split right, split down, zoom or unzoom, and close. These controls appear on hover without pushing the address sideways. Clicking the header itself focuses that pane.
+- When Herdr supplies a `program_background` color, the header leaves the fill visible and picks contrasting text and status marks. Otherwise it uses the theme background.
+
+### Agents and helpers
+
+- Each 44px agent row shows the space and ID above the task label, age, status and hover pin. A single agent keeps a named tab. For multiple agents in a tab, pane names and individual task titles take priority. Duplicate labels include the full address.
+- Helper rows are 40px high and show their names, IDs, tree lines and status. A click rechecks the terminal and focuses its pane or peeks at it. Kept helpers stay nested in the wide sidebar. Pinned ones also retain a top-level row.
+- The Helpers option from `layoutOptions()` supplies the default. Clicking the chevron or program icon records the choice under the parent's full address in `localStorage["helpers.folded"]`. A blocked descendant forces the tree open while its group is visible. A helper error counts as blocked. The group shows `!` even when folded. Clearing the request restores the previous choice.
+- Priority ranks blocked, done, working and idle in that order. A helper can raise a parent's priority for blocked or working. Done belongs to the helper's own row. Ties use the most recent status change and then the agent sequence. Grouped mode follows space order. Pins come first in both modes. `setAgentOrder` publishes the top-level order for agent navigation.
+- Below 160px the rail shows numbered rows and compact status marks for every agent with a pane. Its `»` button restores the saved width or 268px. Sorting and rail preferences use shared `agents.sort`, `sidebar.width` and `sidebar.collapsed`.
+- Status age comes from `agents().since` or the per-mod `changed` record. The fallback treats done and idle as one state and refreshes visible ages every 30 seconds. Old records for missing agents and their helper preferences expire together.
+
+## Files and dependencies
+
+- `mod.json` declares placement, the dialog and the palette command. `main.js` dispatches to `find.js`, `agents.js` or `pane.js`. `terminal.js` shares the clipboard and live terminal actions.
+- The mod bundles the split, zoom and close icons and references shipped `workspace-chrome` icons for search, branch, status, sorting, folds and pins. See NOTICE and THIRD-PARTY-NOTICES.
+- The mod uses Herdr's live metadata and built-in commands. It does not read scrollback, run external programs, contact a network service or persist search text.
+
+## Verify
+
+1. Run `node --test` in the repository. Run `herdr-app check "${HERDR_APP_HOME:-$HOME/.config/herdr-app}/mods/terminal-ids"` on the installed copy and inspect `herdr-app status` for errors. The load check covers initial rendering only.
+2. Open **Find terminal** from the palette. Search for a local ID shared with a remote terminal, then the full remote address. Click the ID and check the clipboard, then press Enter to focus the intended pane. Try a background helper and confirm **Peek** opens.
+3. Hover the header of a renamed pane with a long address. Check the ID stays beside the path and the branch follows it on wider panes. Check split, zoom and close controls visually.
+4. In a tab with two agents, verify that each row has its own label. Try both sorts, pins, navigation and the narrow rail. Fold helpers and reopen the sidebar. A blocked descendant should be visible in an open group and mark a folded group. After the request clears, check that the original fold returns.
+
+## Migrate or remove
+
+For older Pane Info installations, replace `agents-address` and `pane-address` with `terminal-ids` using their respective roles. Preserve other props and layout fields. Per-mod status ages start fresh after migration.
+
+To remove the mod, restore the saved sidebar content, header and `lone` value. Remove the mod folder only when no layout uses it. Its command palette entry goes away with the manifest.
